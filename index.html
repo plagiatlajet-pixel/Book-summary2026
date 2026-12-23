@@ -1,0 +1,766 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Мои книжные итоги 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@500;600;700;800&family=Unbounded:wght@600;700;800&display=swap" rel="stylesheet" />
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #10172a;
+      --bg-glow-a: #1e2d52;
+      --bg-glow-b: rgba(232, 168, 68, 0.22);
+      --card: #18223b;
+      --card-2: #212e4e;
+      --border: #33456e;
+      --text: #f7f3e8;
+      --muted: #b8c4de;
+      --amber: #e8a844;
+      --amber-edge: #9b6518;
+      --amber-ink: #171c2b;
+      --red: #c93b32;
+      --red-ink: #fff8f4;
+    }
+
+    * { box-sizing: border-box; border-color: var(--border); }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Nunito", system-ui, -apple-system, sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(64rem 38rem at 12% -8%, var(--bg-glow-a), transparent 62%),
+        radial-gradient(50rem 32rem at 95% 100%, var(--bg-glow-b), transparent 60%),
+        var(--bg);
+      -webkit-font-smoothing: antialiased;
+      padding-bottom: max(2.5rem, env(safe-area-inset-bottom));
+    }
+
+    .font-display { font-family: "Unbounded", "Nunito", sans-serif; }
+
+    .snow-layer {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .snowflake {
+      position: absolute;
+      top: -12px;
+      border-radius: 999px;
+      background: var(--text);
+      pointer-events: none;
+      animation: snowfall linear infinite;
+    }
+
+    @keyframes snowfall {
+      0% { transform: translate3d(0, -10vh, 0); opacity: 0; }
+      10% { opacity: var(--flake-opacity, 0.75); }
+      90% { opacity: var(--flake-opacity, 0.75); }
+      100% { transform: translate3d(var(--flake-drift, 24px), 110vh, 0); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .snowflake { display: none; }
+    }
+
+    .wrap {
+      position: relative;
+      z-index: 1;
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 20px 16px 40px;
+    }
+
+    .panel {
+      background: rgba(24, 34, 59, 0.92);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 26px;
+      box-shadow: 0 18px 40px -18px rgba(4, 7, 16, 0.85);
+    }
+
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 10px 15px;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:hover:not(:disabled) { transform: translateY(-1px); }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--amber);
+      color: var(--amber-ink);
+      border-color: var(--amber-edge);
+      box-shadow: 0 4px 0 0 var(--amber-edge);
+    }
+    .btn-primary:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 0 var(--amber-edge);
+    }
+
+    .btn-red {
+      background: var(--red);
+      color: var(--red-ink);
+      border-color: #7d1f19;
+    }
+
+    .chip {
+      border: 1px solid var(--border);
+      background: var(--card-2);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 13px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--red);
+      color: var(--red-ink);
+      border-color: var(--red);
+    }
+
+    .input, .select {
+      background: rgba(13, 20, 38, 0.85);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 14px;
+      padding: 10px 13px;
+      font-size: 14px;
+      outline: none;
+    }
+    .input:focus, .select:focus { border-color: var(--amber); }
+
+    .grid-books {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (min-width: 640px) { .grid-books { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+    @media (min-width: 900px) { .grid-books { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+
+    .book-card {
+      background: rgba(24, 34, 59, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 11px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 6px 0 0 #0b101d;
+    }
+    .book-card.picked { border-color: var(--amber); }
+
+    .cover-fallback {
+      height: 126px;
+      border-radius: 12px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .g-fantasy { background: linear-gradient(155deg, #273366, #1d5c58); }
+    .g-detective { background: linear-gradient(155deg, #232836, #4b3922); }
+    .g-classic { background: linear-gradient(155deg, #4f3529, #2b3854); }
+    .g-romance { background: linear-gradient(155deg, #692c3b, #3a2a54); }
+    .g-scifi { background: linear-gradient(155deg, #1b284c, #275875); }
+
+    .badge-red {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--red);
+      color: var(--red-ink);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+    }
+
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+    .grid-2 { display: grid; grid-template-columns: 1fr; gap: 12px; }
+    @media (min-width: 640px) { .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    .muted { color: var(--muted); }
+    .amber { color: var(--amber); }
+    .red-text { color: #ff7b72; }
+    blockquote { margin: 0; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useEffect, useMemo, useState } = React;
+
+    const GENRE_IDS = ["fantasy", "detective", "classic", "romance", "scifi"];
+    const GENRE_LABELS = {
+      fantasy: "Фэнтези",
+      detective: "Детектив/Триллер",
+      classic: "Классика",
+      romance: "Романтика/Драма",
+      scifi: "Sci-Fi",
+    };
+
+    const PACE_MINUTES = { fast: 1, normal: 1.5, slow: 2 };
+    const PACE_LABELS = { fast: "Быстро", normal: "Норм", slow: "Вдумчиво" };
+    const PACES = ["fast", "normal", "slow"];
+    const STORAGE_KEY = "book-wrapped-2026-v3";
+
+    // Топ-книги и бестселлеры 2026 года + проверенная классика («old but gold»)
+    const CATALOG = [
+      { id: "b26-01", title: "Берегина", author: "Евгения Некрасова", genre: "classic", pages: 384, minPerPage: 1.5, tag: "Выбор года 2026", quotes: ["Память упрямее любых карт."] },
+      { id: "b26-02", title: "Стирание", author: "Персиваль Эверетт", genre: "classic", pages: 320, minPerPage: 1.4, tag: "Топ 2026", quotes: ["Иногда самый громкий голос — тот, который отказываются слышать."] },
+      { id: "b26-03", title: "Царствие мне небесное", author: "Вера Богданова", genre: "romance", pages: 416, minPerPage: 1.5, tag: "Обсуждаемое 2026", quotes: ["Дом не всегда спасает от того, что внутри."] },
+      { id: "b26-04", title: "Попович", author: "Сергей Шаргунов", genre: "classic", pages: 512, minPerPage: 1.7, tag: "Премии 2026", quotes: ["Живая речь переживёт любую эпоху."] },
+      { id: "b26-05", title: "Противоденствие", author: "Томас Пинчон", genre: "scifi", pages: 640, minPerPage: 1.9, tag: "Главный роман 2026", quotes: ["Накануне перемен даже время идёт боком."] },
+      { id: "b26-06", title: "Граф Аверин. Колдун Российской империи", author: "Виктор Дашкевич", genre: "fantasy", pages: 480, minPerPage: 1.5, tag: "Бестселлер", quotes: ["Служба и магия одинаково любят расчёт."] },
+      { id: "b26-07", title: "Если все кошки в мире исчезнут", author: "Гэнки Кавамура", genre: "romance", pages: 224, minPerPage: 1.2, tag: "Хит продаж", quotes: ["Чтобы что-то обрести, приходится с чем-то проститься."] },
+      { id: "b26-08", title: "Зеркала и паутина", author: "Андрей Аствацатуров", genre: "classic", pages: 352, minPerPage: 1.5, tag: "Итоги 2026", quotes: ["Ирония — лучший способ не рассыпаться."] },
+      { id: "b26-09", title: "Площадь оружия", author: "Эдуард Веркин", genre: "detective", pages: 400, minPerPage: 1.5, tag: "Выбор 2026", quotes: ["Каждый город хранит свой черновик."] },
+      { id: "b26-10", title: "Хроники пепельной весны", author: "Анна Старобинец", genre: "scifi", pages: 368, minPerPage: 1.4, tag: "Новинка 2026", quotes: ["Весна всегда возвращается не такой, как обещали."] },
+      { id: "old-01", title: "К себе нежно", author: "Ольга Примаченко", genre: "romance", pages: 336, minPerPage: 1.3, tag: "Old but gold", quotes: ["Бережность к себе — не эгоизм, а база."] },
+      { id: "old-02", title: "451° по Фаренгейту", author: "Рэй Брэдбери", genre: "scifi", pages: 256, minPerPage: 1.4, tag: "Old but gold", quotes: ["Есть преступления хуже, чем сжигать книги. Например — не читать их."] },
+      { id: "old-03", title: "Маленький принц", author: "Антуан де Сент-Экзюпери", genre: "classic", pages: 112, minPerPage: 1.3, tag: "Old but gold", quotes: ["Ты навсегда в ответе за всех, кого приручил."] },
+      { id: "old-04", title: "Бесцветный Цкуру Тадзаки и годы его странствий", author: "Харуки Мураками", genre: "romance", pages: 384, minPerPage: 1.5, tag: "Old but gold", quotes: ["Люди не исчезают бесследно — они меняют форму."] },
+      { id: "old-05", title: "Мастер и Маргарита", author: "Михаил Булгаков", genre: "fantasy", pages: 480, minPerPage: 1.6, tag: "Old but gold", quotes: ["Рукописи не горят."] },
+    ];
+
+    const HOURS_CAPTIONS = [
+      "Это как слетать из Берлина в Токио и обратно — только без джетлага и очереди на посадку.",
+      "Столько длится пара сезонов сериала, но в твоём кинотеатре бюджет не ограничен.",
+      "За это время можно было освоить три рецепта шарлотки — ты выбрала сюжеты послаще.",
+      "Почти полёт до Луны, если бы космический корабль работал на чае и закладках.",
+      "Режиссёрская трилогия «Властелина колец», пересмотренная с приличным запасом на бутерброды.",
+      "Если перевести в пробки — целая вечность. Если в главы — вообще не заметила.",
+      "За эти часы можно было дойти пешком до соседнего города и вернуться за второй книгой.",
+      "Столько времени телефон пролежал экраном вниз. Историческое достижение.",
+      "Орбитальная станция успела бы облететь Землю десятки раз, пока ты спорила с героями.",
+      "Тот случай, когда «ещё одна глава перед сном» официально вышла из-под контроля.",
+      "Хватило бы на полноценный отпуск — только без сгоревших плеч и потерянного багажа.",
+      "Минуты тишины, когда весь мир подождал, пока дойдёт до развязки.",
+      "Как долгий зимний поезд: за окном снег, внутри — чай и чужая драма.",
+      "Урожай страниц, который мог бы заменить целую стопку подписок на стриминги.",
+      "Можно было пересобрать шкаф трижды, но книги оказались важнее порядка.",
+      "Марафон без кроссовок: пот только на особо напряжённых финалах.",
+      "Если считать по одной минуте на сомнительный поворот сюжета — всё сходится.",
+      "Почти целый мини-сезон жизни, прожитый глазами выдуманных людей.",
+    ];
+
+    const norm = (s) => (s || "").toLowerCase().replace(/ё/g, "е").trim();
+    const toHttps = (u) => (u ? u.replace(/^http:\/\//i, "https://") : undefined);
+
+    function pluralRu(n, forms) {
+      const abs = Math.abs(Math.floor(n));
+      const m10 = abs % 10, m100 = abs % 100;
+      if (m10 === 1 && m100 !== 11) return forms[0];
+      if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return forms[1];
+      return forms[2];
+    }
+
+    function stars(r) {
+      const n = Math.min(5, Math.max(0, Math.round(r)));
+      return "★".repeat(n) + "☆".repeat(5 - n);
+    }
+
+    function Snowfall() {
+      const flakes = useMemo(() => Array.from({ length: 36 }, (_, i) => ({
+        id: i,
+        left: `${(i * 29) % 100}%`,
+        size: 2 + (i % 4),
+        duration: `${8 + (i % 7) * 2.1}s`,
+        delay: `-${(i * 1.3) % 12}s`,
+        opacity: 0.28 + (i % 5) * 0.12,
+        drift: `${(i % 2 === 0 ? 1 : -1) * (12 + (i % 4) * 9)}px`,
+      })), []);
+      return (
+        <div className="snow-layer" aria-hidden="true">
+          {flakes.map((f) => (
+            <span
+              key={f.id}
+              className="snowflake"
+              style={{
+                left: f.left,
+                width: f.size,
+                height: f.size,
+                opacity: f.opacity,
+                animationDuration: f.duration,
+                animationDelay: f.delay,
+                "--flake-opacity": f.opacity,
+                "--flake-drift": f.drift,
+              }}
+            />
+          ))}
+        </div>
+      );
+    }
+
+    function LondonSnoopyHeader() {
+      return (
+        <svg viewBox="0 0 640 156" aria-hidden="true" style={{ width: "100%", maxHeight: 132, borderRadius: 18, background: "linear-gradient(180deg,#0c1326 0%,#182546 100%)" }}>
+          <circle cx="90" cy="34" r="2" fill="#fff" opacity="0.8" />
+          <circle cx="240" cy="24" r="1.5" fill="#fff" opacity="0.7" />
+          <circle cx="310" cy="44" r="2" fill="#fff" opacity="0.9" />
+          <circle cx="495" cy="26" r="1.8" fill="#fff" opacity="0.75" />
+          <rect x="0" y="130" width="640" height="26" fill="#131c33" />
+          <rect x="74" y="24" width="46" height="106" fill="#6b3b28" />
+          <circle cx="97" cy="54" r="14" fill="#f7f3e8" stroke="#e8a844" strokeWidth="3" />
+          <polygon points="93,24 97,6 101,24" fill="#e8a844" />
+          <polygon points="172,42 142,96 202,96" fill="#2c6e49" />
+          <polygon points="172,68 134,130 210,130" fill="#215538" />
+          <rect x="330" y="86" width="136" height="48" rx="8" fill="#c93b32" />
+          <rect x="342" y="95" width="26" height="14" rx="2" fill="#f2c46d" />
+          <rect x="376" y="95" width="26" height="14" rx="2" fill="#f2c46d" />
+          <rect x="410" y="95" width="26" height="14" rx="2" fill="#f2c46d" />
+          <rect x="372" y="116" width="52" height="12" rx="2" fill="#192033" />
+          <circle cx="360" cy="136" r="9" fill="#0d111d" />
+          <circle cx="434" cy="136" r="9" fill="#0d111d" />
+          <ellipse cx="396" cy="79" rx="18" ry="8" fill="#f8f6f0" />
+          <circle cx="413" cy="73" r="7" fill="#f8f6f0" />
+          <ellipse cx="411" cy="76" rx="5" ry="3" fill="#242938" />
+          <circle cx="372" cy="80" r="5" fill="#f5c946" />
+          <path d="M377 80 L383 81 L377 83 Z" fill="#d97706" />
+          <rect x="518" y="44" width="78" height="86" rx="4" fill="#23304d" />
+          <rect x="529" y="56" width="16" height="14" fill="#e8a844" />
+          <rect x="553" y="56" width="16" height="14" fill="#e8a844" />
+          <rect x="529" y="80" width="16" height="14" fill="#e8a844" />
+          <rect x="553" y="80" width="16" height="14" fill="#e8a844" />
+        </svg>
+      );
+    }
+
+    function BookCover({ book }) {
+      const [broken, setBroken] = useState(false);
+      const src = !broken ? toHttps(book.coverUrl) : null;
+      if (src) {
+        return <img src={src} alt={book.title} loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: 126, objectFit: "cover", borderRadius: 12 }} />;
+      }
+      return (
+        <div className={`cover-fallback g-${book.genre || "classic"}`}>
+          <div style={{ display: "flex", justifyContent: "space-between", fontSize: 10, fontWeight: 700, opacity: 0.9 }}>
+            <span>{book.tag || GENRE_LABELS[book.genre] || "Книга"}</span>
+            <span>✦</span>
+          </div>
+          <div>
+            <div style={{ fontSize: 12, fontWeight: 800, lineHeight: 1.25 }}>{book.title}</div>
+            <div style={{ fontSize: 10, opacity: 0.82, marginTop: 3 }}>{book.author}</div>
+          </div>
+        </div>
+      );
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { picks: [], custom: [], pace: "normal" };
+        const parsed = JSON.parse(raw);
+        return {
+          picks: Array.isArray(parsed.picks) ? parsed.picks : [],
+          custom: Array.isArray(parsed.custom) ? parsed.custom : [],
+          pace: PACES.includes(parsed.pace) ? parsed.pace : "normal",
+        };
+      } catch {
+        return { picks: [], custom: [], pace: "normal" };
+      }
+    }
+
+    function App() {
+      const [state, setState] = useState(loadState);
+      const [screen, setScreen] = useState("pick");
+      const [mode, setMode] = useState("slides");
+      const [slide, setSlide] = useState(0);
+      const [query, setQuery] = useState("");
+      const [genreFilter, setGenreFilter] = useState("all");
+
+      const [mTitle, setMTitle] = useState("");
+      const [mAuthor, setMAuthor] = useState("");
+      const [mGenre, setMGenre] = useState("fantasy");
+      const [mPages, setMPages] = useState("320");
+
+      const [recOffset, setRecOffset] = useState(0);
+      const [customRecs, setCustomRecs] = useState([]);
+      const [recTitle, setRecTitle] = useState("");
+      const [recAuthor, setRecAuthor] = useState("");
+      const [copied, setCopied] = useState(false);
+
+      useEffect(() => {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      }, [state]);
+
+      const allBooks = useMemo(() => {
+        const map = new Map();
+        for (const b of CATALOG) map.set(b.id, b);
+        for (const b of state.custom) map.set(b.id, b);
+        for (const p of state.picks) map.set(p.book.id, p.book);
+        return Array.from(map.values());
+      }, [state.custom, state.picks]);
+
+      const filtered = useMemo(() => {
+        const q = norm(query);
+        return allBooks.filter((b) => {
+          const gOk = genreFilter === "all" || b.genre === genreFilter;
+          const qOk = !q || norm(b.title).includes(q) || norm(b.author).includes(q);
+          return gOk && qOk;
+        });
+      }, [allBooks, genreFilter, query]);
+
+      const picksMap = useMemo(() => new Map(state.picks.map((p) => [p.book.id, p])), [state.picks]);
+
+      const pagesTotal = useMemo(() => state.picks.reduce((s, p) => s + (p.book.pages || 0), 0), [state.picks]);
+      const hoursExact = useMemo(() => {
+        const scale = PACE_MINUTES[state.pace] / 1.5;
+        return state.picks.reduce((s, p) => s + (p.book.pages || 0) * (p.book.minPerPage || 1.5) * scale, 0) / 60;
+      }, [state.picks, state.pace]);
+      const hoursRounded = Math.round(hoursExact);
+
+      const favGenre = useMemo(() => {
+        const counts = new Map();
+        for (const p of state.picks) counts.set(p.book.genre, (counts.get(p.book.genre) || 0) + 1);
+        let best = null, max = 0;
+        for (const [g, c] of counts) if (c > max) { max = c; best = g; }
+        return best;
+      }, [state.picks]);
+
+      const best = useMemo(() => {
+        const rated = state.picks.filter((p) => p.rating > 0);
+        return rated.sort((a, b) => b.rating - a.rating || b.book.pages - a.book.pages)[0] || null;
+      }, [state.picks]);
+
+      const worst = useMemo(() => {
+        const low = state.picks.filter((p) => p.rating >= 1 && p.rating <= 2 && p.book.id !== best?.book?.id);
+        return low.sort((a, b) => a.rating - b.rating || b.book.pages - a.book.pages)[0] || null;
+      }, [state.picks, best]);
+
+      const quotes = useMemo(() => {
+        const out = [];
+        for (const p of state.picks) {
+          if (p.rating < 4) continue;
+          for (const q of p.book.quotes || []) {
+            if (q && out.length < 6) out.push({ text: q, book: p.book });
+          }
+        }
+        if (out.length > 0) return out;
+        return state.picks
+          .filter((p) => p.rating >= 4 && p.review && p.review.trim())
+          .slice(0, 6)
+          .map((p) => ({ text: p.review.trim(), book: p.book }));
+      }, [state.picks]);
+
+      const recs2027 = useMemo(() => {
+        const usedIds = new Set(state.picks.map((p) => p.book.id));
+        const usedTitles = new Set(state.picks.map((p) => norm(p.book.title)));
+        const pool = CATALOG.filter((b) => !usedIds.has(b.id) && !usedTitles.has(norm(b.title)));
+        const favPool = favGenre ? pool.filter((b) => b.genre === favGenre) : [];
+        const ordered = [...favPool, ...pool.filter((b) => b.genre !== favGenre)];
+        const start = ordered.length ? recOffset % ordered.length : 0;
+        const rotated = ordered.length ? [...ordered.slice(start), ...ordered.slice(0, start)] : [];
+        return [...customRecs, ...rotated.slice(0, 4)].slice(0, 6);
+      }, [state.picks, favGenre, recOffset, customRecs]);
+
+      const hoursCaption = HOURS_CAPTIONS[Math.abs(state.picks.length * 13 + hoursRounded) % HOURS_CAPTIONS.length];
+
+      function toggleBook(book) {
+        setState((prev) => {
+          const exists = prev.picks.some((p) => p.book.id === book.id);
+          return {
+            ...prev,
+            picks: exists
+              ? prev.picks.filter((p) => p.book.id !== book.id)
+              : [...prev.picks, { book, rating: 4, review: "" }],
+          };
+        });
+      }
+
+      function setRating(bookId, rating) {
+        setState((prev) => ({
+          ...prev,
+          picks: prev.picks.map((p) => (p.book.id === bookId ? { ...p, rating } : p)),
+        }));
+      }
+
+      function addCustomBook(e) {
+        e.preventDefault();
+        if (!mTitle.trim()) return;
+        const book = {
+          id: "custom-" + Date.now(),
+          title: mTitle.trim(),
+          author: mAuthor.trim() || "Автор неизвестен",
+          genre: mGenre,
+          pages: Math.max(1, Number(mPages) || 320),
+          minPerPage: 1.5,
+          tag: "Своя книга",
+          quotes: [],
+        };
+        setState((prev) => ({
+          ...prev,
+          custom: [book, ...prev.custom],
+          picks: [{ book, rating: 5, review: "" }, ...prev.picks],
+        }));
+        setMTitle(""); setMAuthor(""); setMPages("320");
+      }
+
+      function addCustomRec(e) {
+        e.preventDefault();
+        if (!recTitle.trim()) return;
+        setCustomRecs((prev) => [{
+          id: "rec-" + Date.now(),
+          title: recTitle.trim(),
+          author: recAuthor.trim() || "Автор неизвестен",
+          genre: favGenre || "fantasy",
+        }, ...prev]);
+        setRecTitle(""); setRecAuthor("");
+      }
+
+      async function copyTelegram() {
+        const lines = [
+          "❄️ Мои книжные итоги 2026",
+          `📖 Прочитано: ${state.picks.length} ${pluralRu(state.picks.length, ["книга", "книги", "книг"])} · ${pagesTotal} ${pluralRu(pagesTotal, ["страница", "страницы", "страниц"])}`,
+          `⏳ За чтением: ≈ ${hoursRounded} ${pluralRu(hoursRounded, ["час", "часа", "часов"])}`,
+          `💬 ${hoursCaption}`,
+        ];
+        if (favGenre) lines.push(`🎭 Жанр года: ${GENRE_LABELS[favGenre]}`);
+        if (best) lines.push(`🏆 Любимая книга: «${best.book.title}» — ${best.book.author} (${stars(best.rating)})`);
+        if (worst) lines.push(`💔 Разочарование года: «${worst.book.title}» — ${worst.book.author} (${stars(worst.rating)})`);
+        if (quotes.length) {
+          lines.push("", "✨ Лучшие цитаты:");
+          for (const q of quotes.slice(0, 3)) lines.push(`— «${q.text}» (${q.book.title})`);
+        }
+        if (recs2027.length) {
+          lines.push("", "🎄 Рекомендации на 2027:");
+          for (const r of recs2027.slice(0, 5)) lines.push(`• ${r.title} — ${r.author}`);
+        }
+        const text = lines.join("\n");
+        try {
+          await navigator.clipboard.writeText(text);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2200);
+        } catch {
+          prompt("Скопируй сводку для Telegram:", text);
+        }
+      }
+
+      const slides = [
+        { k: "Общий счёт", v: `${state.picks.length} ${pluralRu(state.picks.length, ["книга", "книги", "книг"])}`, s: `${pagesTotal} ${pluralRu(pagesTotal, ["страница", "страницы", "страниц"])} за 2026 год.` },
+        { k: "Время в страницах", v: `≈ ${hoursRounded} ${pluralRu(hoursRounded, ["час", "часа", "часов"])}`, s: hoursCaption },
+        { k: "Жанр года", v: favGenre ? GENRE_LABELS[favGenre] : "Пока не определён", s: "Единая зимняя тема не меняется под жанр — уют остаётся твоим." },
+      ];
+
+      return (
+        <>
+          <Snowfall />
+          <div className="wrap">
+            <header className="panel" style={{ padding: 18, marginBottom: 18 }}>
+              <LondonSnoopyHeader />
+              <div className="row" style={{ marginTop: 14 }}>
+                <div>
+                  <span className="badge-red">✉ BOOK SUMMARY 2026 · ТОП И БЕСТСЕЛЛЕРЫ</span>
+                  <h1 className="font-display" style={{ margin: "8px 0 4px", fontSize: "clamp(20px,3.6vw,30px)" }}>
+                    Мои книжные итоги 2026
+                  </h1>
+                  <div className="muted" style={{ fontSize: 13 }}>
+                    Главные книги 2026, бестселлеры и «old but gold» — отмечай прочитанное и собирай итоги.
+                  </div>
+                </div>
+                <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                  <button className={`btn ${screen === "pick" ? "btn-primary" : ""}`} onClick={() => setScreen("pick")}>
+                    Книги ({state.picks.length})
+                  </button>
+                  <button className={`btn ${screen === "wrapped" ? "btn-primary" : ""}`} onClick={() => { setScreen("wrapped"); setSlide(0); }}>
+                    Итоги 2026
+                  </button>
+                </div>
+              </div>
+            </header>
+
+            {screen === "pick" ? (
+              <>
+                <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+                  <div className="row" style={{ marginBottom: 10 }}>
+                    <input className="input" style={{ flex: "1 1 240px" }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по каталогу 2026 или автору..." />
+                    <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+                      <span className="muted" style={{ fontSize: 12 }}>Темп:</span>
+                      {PACES.map((p) => (
+                        <button key={p} className={`chip ${state.pace === p ? "active" : ""}`} onClick={() => setState((prev) => ({ ...prev, pace: p }))}>
+                          {PACE_LABELS[p]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
+                    <button className={`chip ${genreFilter === "all" ? "active" : ""}`} onClick={() => setGenreFilter("all")}>Все</button>
+                    {GENRE_IDS.map((g) => (
+                      <button key={g} className={`chip ${genreFilter === g ? "active" : ""}`} onClick={() => setGenreFilter(g)}>
+                        {GENRE_LABELS[g]}
+                      </button>
+                    ))}
+                  </div>
+                  <form onSubmit={addCustomBook} className="row" style={{ gap: 8 }}>
+                    <input className="input" style={{ flex: "2 1 180px" }} value={mTitle} onChange={(e) => setMTitle(e.target.value)} placeholder="Своя книга на русском (если не нашлась)" />
+                    <input className="input" style={{ flex: "1 1 130px" }} value={mAuthor} onChange={(e) => setMAuthor(e.target.value)} placeholder="Автор" />
+                    <select className="select" value={mGenre} onChange={(e) => setMGenre(e.target.value)}>
+                      {GENRE_IDS.map((g) => <option key={g} value={g}>{GENRE_LABELS[g]}</option>)}
+                    </select>
+                    <input className="input" style={{ width: 86 }} type="number" min="1" value={mPages} onChange={(e) => setMPages(e.target.value)} />
+                    <button className="btn btn-primary" type="submit">+ Добавить</button>
+                  </form>
+                </section>
+
+                <section className="grid-books">
+                  {filtered.map((book) => {
+                    const picked = picksMap.get(book.id);
+                    return (
+                      <article key={book.id} className={`book-card ${picked ? "picked" : ""}`}>
+                        <div>
+                          <BookCover book={book} />
+                          <div style={{ fontWeight: 700, fontSize: 13, marginTop: 8, lineHeight: 1.3 }}>{book.title}</div>
+                          <div className="muted" style={{ fontSize: 11, marginTop: 2 }}>{book.author}</div>
+                          <div className="muted" style={{ fontSize: 10, marginTop: 4 }}>{book.pages} стр.</div>
+                        </div>
+                        <div style={{ marginTop: 10 }}>
+                          <button className={`btn ${picked ? "btn-red" : ""}`} style={{ width: "100%", padding: "7px 10px", fontSize: 12 }} onClick={() => toggleBook(book)}>
+                            {picked ? "В итогах ✓" : "Прочитано"}
+                          </button>
+                          {picked && (
+                            <div style={{ display: "flex", justifyContent: "center", gap: 4, marginTop: 6 }}>
+                              {[1, 2, 3, 4, 5].map((n) => (
+                                <button key={n} onClick={() => setRating(book.id, n)} style={{ background: "none", border: "none", cursor: "pointer", fontSize: 15, color: n <= picked.rating ? "var(--amber)" : "#56668a" }}>
+                                  ★
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </article>
+                    );
+                  })}
+                </section>
+              </>
+            ) : (
+              <section style={{ display: "grid", gap: 14 }}>
+                <div className="row">
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <button className={`btn ${mode === "slides" ? "btn-primary" : ""}`} onClick={() => setMode("slides")}>Слайды</button>
+                    <button className={`btn ${mode === "feed" ? "btn-primary" : ""}`} onClick={() => setMode("feed")}>Всё лентой</button>
+                  </div>
+                  <button className="btn btn-primary" onClick={copyTelegram}>
+                    {copied ? "Скопировано для Telegram ✓" : "Копировать сводку для Telegram"}
+                  </button>
+                </div>
+
+                {mode === "slides" && (
+                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                    {[...slides.map((s) => s.k), "Любимая книга", "Разочарование года", "Лучшие цитаты", "Рекомендации на 2027"].map((t, i) => (
+                      <button key={t} className={`chip ${slide === i ? "active" : ""}`} onClick={() => setSlide(i)}>
+                        {i + 1}. {t}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {slides.map((s, i) => (mode === "feed" || slide === i) && (
+                  <div key={s.k} className="panel" style={{ padding: 22 }}>
+                    <div className="amber" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase" }}>{s.k}</div>
+                    <div className="font-display" style={{ fontSize: "clamp(26px,4vw,38px)", marginTop: 6 }}>{s.v}</div>
+                    <div className="muted" style={{ marginTop: 8 }}>{s.s}</div>
+                  </div>
+                ))}
+
+                {(mode === "feed" || slide === 3) && (
+                  <div className="panel" style={{ padding: 22 }}>
+                    <div className="amber" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase" }}>Любимая книга</div>
+                    {best ? (
+                      <div style={{ marginTop: 10 }}>
+                        <div className="font-display" style={{ fontSize: 20 }}>{best.book.title}</div>
+                        <div className="muted">{best.book.author} · <span className="amber">{stars(best.rating)}</span></div>
+                      </div>
+                    ) : <div className="muted" style={{ marginTop: 8 }}>Отметь книги и поставь оценки.</div>}
+                  </div>
+                )}
+
+                {(mode === "feed" || slide === 4) && (
+                  <div className="panel" style={{ padding: 22 }}>
+                    <div className="red-text" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase" }}>Разочарование года</div>
+                    {worst ? (
+                      <div style={{ marginTop: 10 }}>
+                        <div className="font-display" style={{ fontSize: 20 }}>{worst.book.title}</div>
+                        <div className="muted">{worst.book.author} · <span className="red-text">{stars(worst.rating)}</span></div>
+                      </div>
+                    ) : <div className="muted" style={{ marginTop: 8 }}>Книг на 1–2 звезды нет — год прошёл мягко.</div>}
+                  </div>
+                )}
+
+                {(mode === "feed" || slide === 5) && (
+                  <div className="panel" style={{ padding: 22 }}>
+                    <div className="amber" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase", marginBottom: 10 }}>Лучшие цитаты</div>
+                    {quotes.length ? (
+                      <div className="grid-2">
+                        {quotes.map((q, idx) => (
+                          <blockquote key={idx} style={{ background: "rgba(13,20,38,0.65)", border: "1px solid var(--border)", borderRadius: 16, padding: 14 }}>
+                            <div style={{ fontSize: 14, lineHeight: 1.5 }}>«{q.text}»</div>
+                            <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>{q.book.title} — {q.book.author}</div>
+                          </blockquote>
+                        ))}
+                      </div>
+                    ) : <div className="muted">Поставь 4–5 звёзд или напиши рецензию, чтобы собрать цитаты.</div>}
+                  </div>
+                )}
+
+                {(mode === "feed" || slide === 6) && (
+                  <div className="panel" style={{ padding: 22 }}>
+                    <div className="row" style={{ marginBottom: 12 }}>
+                      <div>
+                        <div className="amber" style={{ fontSize: 12, fontWeight: 800, textTransform: "uppercase" }}>Рекомендации на 2027</div>
+                        <div className="font-display" style={{ fontSize: 20, marginTop: 4 }}>Что почитать дальше</div>
+                      </div>
+                      <button className="btn" onClick={() => setRecOffset((n) => n + 4)}>Обновить подборку</button>
+                    </div>
+                    <div className="grid-2" style={{ marginBottom: 14 }}>
+                      {recs2027.map((r) => (
+                        <div key={r.id} style={{ background: "rgba(13,20,38,0.65)", border: "1px solid var(--border)", borderRadius: 16, padding: 14 }}>
+                          <div style={{ fontWeight: 700 }}>{r.title}</div>
+                          <div className="muted" style={{ fontSize: 12 }}>{r.author} · {GENRE_LABELS[r.genre] || "Книга"}</div>
+                        </div>
+                      ))}
+                    </div>
+                    <form onSubmit={addCustomRec} className="row" style={{ gap: 8 }}>
+                      <input className="input" style={{ flex: "2 1 180px" }} value={recTitle} onChange={(e) => setRecTitle(e.target.value)} placeholder="Добавить свою рекомендацию на 2027" />
+                      <input className="input" style={{ flex: "1 1 140px" }} value={recAuthor} onChange={(e) => setRecAuthor(e.target.value)} placeholder="Автор" />
+                      <button className="btn btn-primary" type="submit">Добавить</button>
+                    </form>
+                  </div>
+                )}
+
+                {mode === "slides" && (
+                  <div className="row">
+                    <button className="btn" disabled={slide === 0} onClick={() => setSlide((s) => Math.max(0, s - 1))}>← Назад</button>
+                    <span className="muted" style={{ fontSize: 12 }}>{slide + 1} / 7</span>
+                    <button className="btn" disabled={slide === 6} onClick={() => setSlide((s) => Math.min(6, s + 1))}>Дальше →</button>
+                  </div>
+                )}
+              </section>
+            )}
+          </div>
+        </>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
