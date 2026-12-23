@@ -167,7 +167,7 @@
     .book-card.picked { border-color: var(--amber); }
 
     .cover-fallback {
-      height: 126px;
+      height: 150px;
       border-radius: 12px;
       padding: 10px;
       display: flex;
@@ -221,9 +221,8 @@
     const PACE_MINUTES = { fast: 1, normal: 1.5, slow: 2 };
     const PACE_LABELS = { fast: "Быстро", normal: "Норм", slow: "Вдумчиво" };
     const PACES = ["fast", "normal", "slow"];
-    const STORAGE_KEY = "book-wrapped-2026-v3";
+    const STORAGE_KEY = "book-wrapped-2026-v4";
 
-    // Топ-книги и бестселлеры 2026 года + проверенная классика («old but gold»)
     const CATALOG = [
       { id: "b26-01", title: "Берегина", author: "Евгения Некрасова", genre: "classic", pages: 384, minPerPage: 1.5, tag: "Выбор года 2026", quotes: ["Память упрямее любых карт."] },
       { id: "b26-02", title: "Стирание", author: "Персиваль Эверетт", genre: "classic", pages: 320, minPerPage: 1.4, tag: "Топ 2026", quotes: ["Иногда самый громкий голос — тот, который отказываются слышать."] },
@@ -265,6 +264,76 @@
 
     const norm = (s) => (s || "").toLowerCase().replace(/ё/g, "е").trim();
     const toHttps = (u) => (u ? u.replace(/^http:\/\//i, "https://") : undefined);
+
+    function guessGenre(cats) {
+      const s = (cats || []).join(" ").toLowerCase();
+      if (/fantasy|фэнтези|маги/.test(s)) return "fantasy";
+      if (/mystery|thriller|detective|детектив|триллер|crime/.test(s)) return "detective";
+      if (/sci-fi|science fiction|фантастик/.test(s)) return "scifi";
+      if (/romance|роман|drama|драма|love/.test(s)) return "romance";
+      return "classic";
+    }
+
+    async function searchBooksOnline(q) {
+      const results = [];
+      const seen = new Set();
+
+      const push = (b) => {
+        const key = norm(b.title) + "|" + norm(b.author);
+        if (!b.title || seen.has(key)) return;
+        seen.add(key);
+        results.push(b);
+      };
+
+      // 1. Google Books API (отлично ищет на русском и английском + отдаёт обложки)
+      try {
+        const gbUrl = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=16&printType=books`;
+        const res = await fetch(gbUrl);
+        if (res.ok) {
+          const data = await res.json();
+          for (const item of data.items || []) {
+            const v = item.volumeInfo || {};
+            const cover = toHttps(v.imageLinks?.thumbnail || v.imageLinks?.smallThumbnail);
+            push({
+              id: "gb-" + item.id,
+              title: v.title || "",
+              author: (v.authors || []).join(", ") || "Автор неизвестен",
+              genre: guessGenre(v.categories),
+              pages: v.pageCount > 0 ? v.pageCount : 320,
+              minPerPage: 1.5,
+              coverUrl: cover,
+              tag: "Google Books",
+              quotes: [],
+            });
+          }
+        }
+      } catch {}
+
+      // 2. Open Library API (страховка и доп. обложки)
+      try {
+        const olUrl = `https://openlibrary.org/search.json?q=${encodeURIComponent(q)}&limit=10`;
+        const res = await fetch(olUrl);
+        if (res.ok) {
+          const data = await res.json();
+          for (const doc of data.docs || []) {
+            const cover = doc.cover_i ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-M.jpg` : undefined;
+            push({
+              id: "ol-" + (doc.key || Math.random()),
+              title: doc.title || "",
+              author: (doc.author_name || []).slice(0, 2).join(", ") || "Автор неизвестен",
+              genre: guessGenre(doc.subject),
+              pages: doc.number_of_pages_median > 0 ? doc.number_of_pages_median : 320,
+              minPerPage: 1.5,
+              coverUrl: cover,
+              tag: "Open Library",
+              quotes: [],
+            });
+          }
+        }
+      } catch {}
+
+      return results;
+    }
 
     function pluralRu(n, forms) {
       const abs = Math.abs(Math.floor(n));
@@ -349,7 +418,7 @@
       const [broken, setBroken] = useState(false);
       const src = !broken ? toHttps(book.coverUrl) : null;
       if (src) {
-        return <img src={src} alt={book.title} loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: 126, objectFit: "cover", borderRadius: 12 }} />;
+        return <img src={src} alt={book.title} loading="lazy" onError={() => setBroken(true)} style={{ width: "100%", height: 150, objectFit: "cover", borderRadius: 12 }} />;
       }
       return (
         <div className={`cover-fallback g-${book.genre || "classic"}`}>
@@ -388,6 +457,9 @@
       const [query, setQuery] = useState("");
       const [genreFilter, setGenreFilter] = useState("all");
 
+      const [onlineResults, setOnlineResults] = useState([]);
+      const [searching, setSearching] = useState(false);
+
       const [mTitle, setMTitle] = useState("");
       const [mAuthor, setMAuthor] = useState("");
       const [mGenre, setMGenre] = useState("fantasy");
@@ -403,7 +475,17 @@
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
       }, [state]);
 
-      const allBooks = useMemo(() => {
+      async function handleOnlineSearch(e) {
+        if (e) e.preventDefault();
+        const q = query.trim();
+        if (!q) { setOnlineResults([]); return; }
+        setSearching(true);
+        const found = await searchBooksOnline(q);
+        setOnlineResults(found);
+        setSearching(false);
+      }
+
+      const localBooks = useMemo(() => {
         const map = new Map();
         for (const b of CATALOG) map.set(b.id, b);
         for (const b of state.custom) map.set(b.id, b);
@@ -413,12 +495,14 @@
 
       const filtered = useMemo(() => {
         const q = norm(query);
-        return allBooks.filter((b) => {
-          const gOk = genreFilter === "all" || b.genre === genreFilter;
+        const combined = new Map();
+        for (const b of onlineResults) combined.set(b.id, b);
+        for (const b of localBooks) {
           const qOk = !q || norm(b.title).includes(q) || norm(b.author).includes(q);
-          return gOk && qOk;
-        });
-      }, [allBooks, genreFilter, query]);
+          if (qOk) combined.set(b.id, b);
+        }
+        return Array.from(combined.values()).filter((b) => genreFilter === "all" || b.genre === genreFilter);
+      }, [onlineResults, localBooks, genreFilter, query]);
 
       const picksMap = useMemo(() => new Map(state.picks.map((p) => [p.book.id, p])), [state.picks]);
 
@@ -455,11 +539,7 @@
             if (q && out.length < 6) out.push({ text: q, book: p.book });
           }
         }
-        if (out.length > 0) return out;
-        return state.picks
-          .filter((p) => p.rating >= 4 && p.review && p.review.trim())
-          .slice(0, 6)
-          .map((p) => ({ text: p.review.trim(), book: p.book }));
+        return out;
       }, [state.picks]);
 
       const recs2027 = useMemo(() => {
@@ -537,10 +617,6 @@
         if (favGenre) lines.push(`🎭 Жанр года: ${GENRE_LABELS[favGenre]}`);
         if (best) lines.push(`🏆 Любимая книга: «${best.book.title}» — ${best.book.author} (${stars(best.rating)})`);
         if (worst) lines.push(`💔 Разочарование года: «${worst.book.title}» — ${worst.book.author} (${stars(worst.rating)})`);
-        if (quotes.length) {
-          lines.push("", "✨ Лучшие цитаты:");
-          for (const q of quotes.slice(0, 3)) lines.push(`— «${q.text}» (${q.book.title})`);
-        }
         if (recs2027.length) {
           lines.push("", "🎄 Рекомендации на 2027:");
           for (const r of recs2027.slice(0, 5)) lines.push(`• ${r.title} — ${r.author}`);
@@ -569,12 +645,12 @@
               <LondonSnoopyHeader />
               <div className="row" style={{ marginTop: 14 }}>
                 <div>
-                  <span className="badge-red">✉ BOOK SUMMARY 2026 · ТОП И БЕСТСЕЛЛЕРЫ</span>
+                  <span className="badge-red">✉ BOOK SUMMARY 2026 · ЖИВОЙ ПОИСК</span>
                   <h1 className="font-display" style={{ margin: "8px 0 4px", fontSize: "clamp(20px,3.6vw,30px)" }}>
                     Мои книжные итоги 2026
                   </h1>
                   <div className="muted" style={{ fontSize: 13 }}>
-                    Главные книги 2026, бестселлеры и «old but gold» — отмечай прочитанное и собирай итоги.
+                    Ищи любую книгу на русском или английском — обложки подтянутся из Google Books и Open Library.
                   </div>
                 </div>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
@@ -591,8 +667,33 @@
             {screen === "pick" ? (
               <>
                 <section className="panel" style={{ padding: 16, marginBottom: 16 }}>
+                  <form onSubmit={handleOnlineSearch} className="row" style={{ marginBottom: 10 }}>
+                    <input
+                      className="input"
+                      style={{ flex: "1 1 220px" }}
+                      value={query}
+                      onChange={(e) => { setQuery(e.target.value); if (!e.target.value.trim()) setOnlineResults([]); }}
+                      placeholder="Например: Тысяча сияющих солнц или Dune..."
+                    />
+                    <button className="btn btn-primary" type="submit" disabled={searching}>
+                      {searching ? "Ищу..." : "Найти онлайн"}
+                    </button>
+                    {onlineResults.length > 0 && (
+                      <button className="btn" type="button" onClick={() => { setOnlineResults([]); setQuery(""); }}>
+                        Сброс
+                      </button>
+                    )}
+                  </form>
+
                   <div className="row" style={{ marginBottom: 10 }}>
-                    <input className="input" style={{ flex: "1 1 240px" }} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Поиск по каталогу 2026 или автору..." />
+                    <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                      <button className={`chip ${genreFilter === "all" ? "active" : ""}`} onClick={() => setGenreFilter("all")}>Все</button>
+                      {GENRE_IDS.map((g) => (
+                        <button key={g} className={`chip ${genreFilter === g ? "active" : ""}`} onClick={() => setGenreFilter(g)}>
+                          {GENRE_LABELS[g]}
+                        </button>
+                      ))}
+                    </div>
                     <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
                       <span className="muted" style={{ fontSize: 12 }}>Темп:</span>
                       {PACES.map((p) => (
@@ -602,22 +703,15 @@
                       ))}
                     </div>
                   </div>
-                  <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-                    <button className={`chip ${genreFilter === "all" ? "active" : ""}`} onClick={() => setGenreFilter("all")}>Все</button>
-                    {GENRE_IDS.map((g) => (
-                      <button key={g} className={`chip ${genreFilter === g ? "active" : ""}`} onClick={() => setGenreFilter(g)}>
-                        {GENRE_LABELS[g]}
-                      </button>
-                    ))}
-                  </div>
+
                   <form onSubmit={addCustomBook} className="row" style={{ gap: 8 }}>
-                    <input className="input" style={{ flex: "2 1 180px" }} value={mTitle} onChange={(e) => setMTitle(e.target.value)} placeholder="Своя книга на русском (если не нашлась)" />
+                    <input className="input" style={{ flex: "2 1 180px" }} value={mTitle} onChange={(e) => setMTitle(e.target.value)} placeholder="Своя книга вручную (если не нашлась)" />
                     <input className="input" style={{ flex: "1 1 130px" }} value={mAuthor} onChange={(e) => setMAuthor(e.target.value)} placeholder="Автор" />
                     <select className="select" value={mGenre} onChange={(e) => setMGenre(e.target.value)}>
                       {GENRE_IDS.map((g) => <option key={g} value={g}>{GENRE_LABELS[g]}</option>)}
                     </select>
                     <input className="input" style={{ width: 86 }} type="number" min="1" value={mPages} onChange={(e) => setMPages(e.target.value)} />
-                    <button className="btn btn-primary" type="submit">+ Добавить</button>
+                    <button className="btn" type="submit">+ Добавить</button>
                   </form>
                 </section>
 
@@ -717,7 +811,7 @@
                           </blockquote>
                         ))}
                       </div>
-                    ) : <div className="muted">Поставь 4–5 звёзд или напиши рецензию, чтобы собрать цитаты.</div>}
+                    ) : <div className="muted">Поставь 4–5 звёзд, чтобы собрать цитаты.</div>}
                   </div>
                 )}
 
